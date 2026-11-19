@@ -156,14 +156,22 @@ function submit(choice) {
   byId("progress").value = index + 1;
   answerButtons.forEach((button) => { button.disabled = true; });
   byId("result").textContent = result;
-  const reference = question.answer_status === "lecture_based" || question.answer_status === "needs_review"
-    ? question.lecture_reference
-    : question.answer_source;
-  byId("answer-reference").textContent = reference ? `Reference: ${reference}` : "";
-  byId("answer-reference").hidden = !reference;
-  const explanation = question.explanation_zh?.trim();
-  byId("explanation").textContent = explanation || "";
-  byId("explanation").hidden = !explanation;
+  const hasSolution = question.answer_status === "official" || question.answer_status === "draft_solution";
+  const solution = hasSolution ? question.answer_source : "";
+  byId("answer-reference").textContent = solution ? `Reference: ${solution}` : "";
+  byId("answer-reference").hidden = !solution;
+
+  const englishExplanation = question.explanation_en?.trim();
+  byId("explanation-en").textContent = englishExplanation || "";
+  byId("explanation-en").hidden = !englishExplanation;
+  const chineseExplanation = question.explanation_zh?.trim();
+  byId("explanation").textContent = chineseExplanation || "";
+  byId("explanation").hidden = !chineseExplanation;
+
+  const slide = question.slide_topic_reference;
+  const page = Number.isInteger(slide?.page) && slide.page > 0 ? `, page ${slide.page}` : "";
+  byId("slide-reference").textContent = slide?.file ? `Lecture slide: ${slide.file}${page}` : "";
+  byId("slide-reference").hidden = !slide?.file;
   byId("feedback").hidden = false;
   byId("next").textContent = index + 1 === questions.length ? "Finish session" : "Next question";
   byId("next").hidden = false;
