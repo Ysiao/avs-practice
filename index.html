@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AVS True/False Practice</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap">
+      <p class="course">AUDIO AND VIDEO SIGNALS / MODULE 1</p>
+      <h1>Audio Signals<span>.</span></h1>
+      <p class="subtitle">True/False exam practice</p>
+    </div>
+  </header>
+  <main class="wrap">
+    <p id="loading" role="status">Loading questions…</p>
+    <div id="app" hidden>
+      <section class="controls" aria-label="Session settings">
+        <label>Mode<select id="mode">
+          <option value="practice">Scored practice</option>
+          <option value="wrong">Wrong-answer review</option>
+          <option value="unscored">Unscored review</option>
+        </select></label>
+        <label>Exam year<select id="year"><option value="">All years</option></select></label>
+        <button id="restart" type="button">New session</button>
+      </section>
+      <p id="storage-warning" role="status" hidden>Browser storage is unavailable. Progress lasts until you close or reload this page.</p>
+      <section id="card" class="card" aria-label="Current question">
+        <div class="row stats">
+          <span id="progress-label"></span>
+          <span id="score"></span>
+        </div>
+        <progress id="progress" aria-label="Questions completed"></progress>
+        <div class="row metadata">
+          <span id="date"></span>
+          <span id="status" class="badge"></span>
+        </div>
+        <h2 id="question" tabindex="-1"></h2>
+        <p id="source" class="source"></p>
+        <button id="translate" class="translation-button" type="button" aria-controls="translation" aria-expanded="false" aria-describedby="translation-note">Show Chinese</button>
+        <span id="translation-note" class="source"></span>
+        <p id="translation" lang="zh" hidden></p>
+        <div class="answer-buttons" aria-label="Answer choices">
+          <button type="button" data-answer="true">True</button>
+          <button type="button" data-answer="false">False</button>
+          <button type="button" data-answer="skip">Skip</button>
+        </div>
+        <div id="feedback" tabindex="-1" hidden>
+          <p id="result"></p>
+          <p id="answer-reference" class="source" hidden></p>
+          <p id="explanation" lang="zh" hidden></p>
+        </div>
+        <button id="next" class="primary" type="button" hidden>Next question</button>
+      </section>
+      <section id="summary" class="card" hidden>
+        <h2 id="summary-title" tabindex="-1"></h2>
+        <p id="summary-text"></p>
+      </section>
+      <p id="history" class="history"></p>
+    </div>
+  </main>
+</body>
+</html>
