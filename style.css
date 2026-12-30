@@ -33,6 +33,8 @@ select {
   background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%2339525a' stroke-width='1.5'/%3E%3C/svg%3E") right .65rem center / .7rem no-repeat;
 }
 button { font-weight: 650; cursor: pointer; }
+.session-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+#reset-session { color: #854226; border-color: #cbb1a3; }
 button:hover:not(:disabled) { background: #e0f1ed; }
 button:disabled { cursor: default; color: #50646a; background: #f1f4f4; }
 :focus-visible { outline: 3px solid #14786f; outline-offset: 3px; }
@@ -60,5 +62,6 @@ button.primary:hover { background: #0e5049; }
 @media (max-width: 35rem) {
   .masthead { padding-block: 2rem; }
   .controls { grid-template-columns: 1fr 1fr; }
-  #restart { grid-column: 1 / -1; }
+  .session-actions { grid-column: 1 / -1; }
+  .session-actions button { flex: 1; }
 }

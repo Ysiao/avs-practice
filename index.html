@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AVS True/False Practice</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script src="app.js?v=2" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -23,10 +23,14 @@
           <option value="practice">New questions (scored)</option>
           <option value="wrong">Wrong / skipped review</option>
           <option value="random">All scored questions (random)</option>
+          <option value="random10">Random 10 (scored)</option>
           <option value="unscored">Unscored review</option>
         </select></label>
         <label>Exam year<select id="year"><option value="">All years</option></select></label>
-        <button id="restart" type="button">New session</button>
+        <div class="session-actions">
+          <button id="restart" type="button" title="Start another round without clearing saved progress">New round</button>
+          <button id="reset-session" type="button" title="Clear all saved answers and start again">New session</button>
+        </div>
       </section>
       <p id="storage-warning" role="status" hidden>Browser storage is unavailable. Progress lasts until you close or reload this page.</p>
       <section id="card" class="card" aria-label="Current question">

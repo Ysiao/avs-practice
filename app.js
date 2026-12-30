@@ -127,11 +127,13 @@ function startSession(focus = false) {
   } else {
     questions = bank.filter(question => selectedYear(question) && (mode.value === "unscored" ? !gradable(question) : gradable(question)));
   }
+  if (mode.value === "random10") questions = uniqueQuestions(questions);
   updateHistory();
   for (let i = questions.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [questions[i], questions[j]] = [questions[j], questions[i]];
   }
+  if (mode.value === "random10") questions = questions.slice(0, 10);
   index = 0;
   score = 0;
   showQuestion(focus);
@@ -146,6 +148,7 @@ function showQuestion(focus) {
     const emptyMessages = {
       practice: "All new scored questions in this selection have been attempted or skipped. Try Wrong / skipped review or All scored questions.",
       random: "There are no scored questions for this selection.",
+      random10: "There are no scored questions for this selection.",
       wrong: "No wrong or skipped questions remain in this selection.",
       unscored: "This selection has no questions for unscored review."
     };
@@ -266,7 +269,8 @@ async function init() {
     if (!Array.isArray(data.questions)) throw new Error("Invalid question file");
     bank = data.questions.map((question) => ({
       ...question,
-      date: question.exam_date ? new Date(question.exam_date + "T00:00:00Z") : examDate(question.source_file),
+      // The January 2026 source PDF has a November 2025 header; use its filename for filtering.
+      date: /^exam_2026_01_19(?:\(\d+\))?\.pdf$/i.test(question.source_file) ? examDate(question.source_file) : question.exam_date ? new Date(question.exam_date + "T00:00:00Z") : examDate(question.source_file),
       status: answerStatus(question)
     }));
     const years = new Set(bank.flatMap((question) => question.date ? [question.date.getUTCFullYear()] : []));
@@ -287,6 +291,17 @@ async function init() {
 mode.addEventListener("change", () => startSession());
 year.addEventListener("change", () => startSession());
 byId("restart").addEventListener("click", () => startSession(true));
+byId("reset-session").addEventListener("click", () => {
+  if (!window.confirm("Start a completely new session? All saved AVS answers, wrong/skipped questions and progress will be cleared on this device. This cannot be undone.")) return;
+  try {
+    localStorage.removeItem(storageKey);
+  } catch {
+    byId("storage-warning").hidden = false;
+  }
+  history.clear();
+  if (mode.value === "wrong") mode.value = "practice";
+  startSession(true);
+});
 byId("translate").addEventListener("click", () => showTranslation(byId("translation").hidden));
 byId("next").addEventListener("click", () => {
   if (!answered) return;
