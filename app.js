@@ -62,17 +62,72 @@ function readHistory() {
   }
 }
 
+// Keep all original exam records, but avoid repeated identical statements in progress-driven modes.
+function questionKey(question) {
+  return question.english.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function selectedYear(question) {
+  return !year.value || String(question.date?.getUTCFullYear()) === year.value;
+}
+
+function uniqueQuestions(items) {
+  const best = new Map();
+  const priority = { official: 4, verified: 3, draft_solution: 2, lecture_based: 1 };
+  for (const question of items) {
+    const key = questionKey(question);
+    const previous = best.get(key);
+    if (!previous || (priority[question.answer_status] ?? 0) > (priority[previous.answer_status] ?? 0)) best.set(key, question);
+  }
+  return [...best.values()];
+}
+
+function progressState() {
+  const seen = new Set();
+  const review = new Map();
+  for (const question of bank) {
+    const record = history.get(question.id);
+    if (!record) continue;
+    const key = questionKey(question);
+    seen.add(key);
+    if (!gradable(question)) continue;
+    const needsRetry = Boolean(record.wrong || record.lastChoice === "skip");
+    const timestamp = Number(record.answeredAt) || 0;
+    const previous = review.get(key);
+    // New answers resolve the same exact statement across exam records.
+    // Older records lack timestamps: retain a retry if any old record was wrong/skipped.
+    if (!previous || timestamp > previous.timestamp) {
+      review.set(key, { timestamp, needsRetry });
+    } else if (timestamp === previous.timestamp) {
+      review.set(key, { timestamp, needsRetry: needsRetry || previous.needsRetry });
+    }
+  }
+  return { seen, review };
+}
+
+function newQuestionPool() {
+  const { seen } = progressState();
+  return uniqueQuestions(bank.filter(question => selectedYear(question) && gradable(question) && !seen.has(questionKey(question))));
+}
+
+function retryQuestionPool() {
+  const { review } = progressState();
+  return uniqueQuestions(bank.filter(question => selectedYear(question) && gradable(question) && review.get(questionKey(question))?.needsRetry));
+}
+
 function updateHistory() {
-  const missed = bank.filter((question) => gradable(question) && history.get(question.id)?.wrong).length;
-  byId("history").textContent = `On this device · ${history.size} questions seen · ${missed} to retry`;
+  byId("history").textContent = `On this device · ${history.size} exam records seen · ${newQuestionPool().length} new questions remaining · ${retryQuestionPool().length} to retry (selected years)`;
 }
 
 function startSession(focus = false) {
-  questions = bank.filter((question) => {
-    if (year.value && String(question.date?.getUTCFullYear()) !== year.value) return false;
-    if (mode.value === "unscored") return !gradable(question);
-    return gradable(question) && (mode.value !== "wrong" || history.get(question.id)?.wrong);
-  });
+  if (mode.value === "practice") {
+    questions = newQuestionPool();
+  } else if (mode.value === "wrong") {
+    questions = retryQuestionPool();
+  } else {
+    questions = bank.filter(question => selectedYear(question) && (mode.value === "unscored" ? !gradable(question) : gradable(question)));
+  }
+  updateHistory();
   for (let i = questions.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [questions[i], questions[j]] = [questions[j], questions[i]];
@@ -89,8 +144,9 @@ function showQuestion(focus) {
   if (!question) {
     byId("summary-title").textContent = questions.length ? "Session complete" : "No questions in this session";
     const emptyMessages = {
-      practice: "This selection has no answers eligible for scoring. Choose Unscored review to browse questions.",
-      wrong: "There are no saved wrong answers for this selection. Missed scored questions appear here.",
+      practice: "All new scored questions in this selection have been attempted or skipped. Try Wrong / skipped review or All scored questions.",
+      random: "There are no scored questions for this selection.",
+      wrong: "No wrong or skipped questions remain in this selection.",
       unscored: "This selection has no questions for unscored review."
     };
     byId("summary-text").textContent = questions.length
@@ -102,7 +158,7 @@ function showQuestion(focus) {
   answered = false;
   byId("progress").max = questions.length;
   byId("progress").value = index;
-  byId("progress-label").textContent = `Question ${index + 1} of ${questions.length}`;
+  byId("progress-label").textContent = `Question ${index + 1} of ${questions.length} · ${questions.length - index} remaining`;
   showScore();
   byId("date").textContent = question.date ? dateFormat.format(question.date) : "Exam date unavailable";
   byId("status").textContent = question.status;
@@ -157,7 +213,7 @@ function submit(choice) {
   const lastScoredChoice = !skipped && gradable(question)
     ? choice
     : previous?.lastScoredChoice ?? (["true", "false"].includes(previous?.lastChoice) ? previous.lastChoice : undefined);
-  history.set(question.id, { attempts: (previous?.attempts ?? 0) + 1, lastChoice: choice, lastScoredChoice, wrong });
+  history.set(question.id, { attempts: (previous?.attempts ?? 0) + 1, lastChoice: choice, lastScoredChoice, wrong, answeredAt: Date.now() });
   try {
     localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(history)));
   } catch {
@@ -167,6 +223,7 @@ function submit(choice) {
   showScore();
   updateHistory();
   byId("progress").value = index + 1;
+  byId("progress-label").textContent = `Question ${index + 1} of ${questions.length} · ${questions.length - index - 1} remaining`;
   answerButtons.forEach((button) => { button.disabled = true; });
   byId("result").textContent = result;
   const hasSolution = question.answer_status === "official" || question.answer_status === "draft_solution";
