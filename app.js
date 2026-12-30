@@ -45,7 +45,17 @@ function readHistory() {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? "{}");
     for (const question of bank) {
       const record = saved?.[question.id];
-      if (record && typeof record === "object") history.set(question.id, record);
+      if (record && typeof record === "object") {
+        const lastScoredChoice = record.lastScoredChoice ?? record.lastChoice;
+        const hasScoredChoice = lastScoredChoice === "true" || lastScoredChoice === "false";
+        // Re-evaluate historical answers when the answer key is corrected, without discarding attempts.
+        const wrong = gradable(question) && hasScoredChoice
+          ? (lastScoredChoice === "true") !== question.answer
+          : gradable(question) && question.answer_revised && !hasScoredChoice
+            ? true
+            : Boolean(record.wrong);
+        history.set(question.id, { ...record, wrong });
+      }
     }
   } catch {
     byId("storage-warning").hidden = false;
@@ -144,7 +154,10 @@ function submit(choice) {
     result = `Skipped. ${result}`;
   }
 
-  history.set(question.id, { attempts: (previous?.attempts ?? 0) + 1, lastChoice: choice, wrong });
+  const lastScoredChoice = !skipped && gradable(question)
+    ? choice
+    : previous?.lastScoredChoice ?? (["true", "false"].includes(previous?.lastChoice) ? previous.lastChoice : undefined);
+  history.set(question.id, { attempts: (previous?.attempts ?? 0) + 1, lastChoice: choice, lastScoredChoice, wrong });
   try {
     localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(history)));
   } catch {
@@ -169,9 +182,19 @@ function submit(choice) {
   byId("explanation").hidden = !chineseExplanation;
 
   const slide = question.slide_topic_reference;
-  const page = Number.isInteger(slide?.page) && slide.page > 0 ? `, page ${slide.page}` : "";
-  byId("slide-reference").textContent = slide?.file ? `Lecture slide: ${slide.file}${page}` : "";
-  byId("slide-reference").hidden = !slide?.file;
+  const formatReference = (ref) => {
+    if (!ref?.file) return "";
+    const slideLabel = Number.isInteger(ref.slide_number) ? `Slide ${ref.slide_number}` : "";
+    const pdfPage = Number.isInteger(ref.page) && ref.page > 0 ? `PDF page ${ref.page}` : "";
+    const location = [slideLabel, pdfPage].filter(Boolean).join(" · ");
+    const support = ref.reference_type === "topic_support" ? " (related topic/derivation, not an official answer)" : "";
+    return `${ref.file}${location ? " — " + location : ""}${support}`;
+  };
+  const references = [slide, ...(question.extra_slide_references ?? [])].map(formatReference).filter(Boolean);
+  const lectureNote = question.current_lecture_note?.trim();
+  const lectureText = [references.length ? "Current lecture: " + references.join("; ") : "", lectureNote].filter(Boolean).join(" · ");
+  byId("slide-reference").textContent = lectureText;
+  byId("slide-reference").hidden = !lectureText;
   byId("feedback").hidden = false;
   byId("next").textContent = index + 1 === questions.length ? "Finish session" : "Next question";
   byId("next").hidden = false;
@@ -180,7 +203,7 @@ function submit(choice) {
 
 async function init() {
   try {
-    const response = await fetch("./avs_true_false_questions.json");
+    const response = await fetch("./avs_true_false_questions.json", { cache: "no-cache" });
     if (!response.ok) throw new Error("Question file unavailable");
     const data = await response.json();
     if (!Array.isArray(data.questions)) throw new Error("Invalid question file");
